@@ -220,7 +220,7 @@ class SFW extends FirewallModule {
 				'{SERVICE_ID}'                     => $net_count,
 				'{HOST}'                           => '',
 				'{GENERATED}'                      => '<p>The page was generated at&nbsp;' . date( 'D, d M Y H:i:s' ) . "</p>",
-				'{REQUEST_URI}'                    => Server::get( 'REQUEST_URI' ),
+				'{REQUEST_URI}'                    => htmlspecialchars( Server::get( 'REQUEST_URI' ), ENT_QUOTES, 'UTF-8' ),
 				
 				// Cookie
 				'{COOKIE_PREFIX}'      => '',
