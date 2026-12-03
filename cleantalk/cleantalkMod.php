@@ -645,12 +645,19 @@ function cleantalk_check_register(&$regOptions, $theme_vars){
         if ($ct_result->allow == 0){
             // this is bot, stop registration
             cleantalk_log('deny registration' . strip_tags($ct_result->comment));
-            cleantalk_after_create_topic('Deny registration. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Deny registration. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
             fatal_error('CleanTalk: ' . cleantalk_sanitize_response_comment($ct_result->comment), false);
         } else {
             // all ok, only logging
             cleantalk_log('allow regisration for "' . $regOptions['username'] . '"');
-            cleantalk_after_create_topic('Allow registration. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Allow registration. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
         }
     }
 
@@ -731,12 +738,19 @@ function cleantalk_check_personal_messages($recipients, $from, $subject, $messag
         if ($ct_result->allow == 0){
             // this is bot, stop registration
             cleantalk_log('deny personal message' . strip_tags($ct_result->comment));
-            cleantalk_after_create_topic('Deny personal message. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Deny personal message. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
             fatal_error('CleanTalk: ' . strip_tags($ct_result->comment,"<p><a>"), false);
         } else {
             // all ok, only logging
             cleantalk_log('allow personal message for "' . $filtered_from . '"');
-            cleantalk_after_create_topic('Allow personal message. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Allow personal message. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
         }
     }
 }
@@ -863,23 +877,42 @@ function cleantalk_check_message(&$msgOptions, $topicOptions, $posterOptions){
                 if ( !empty($modSettings['cleantalk_automod']) && $modSettings['cleantalk_automod'] ) {
                     if ($ct_result->stop_queue == 1){
                         cleantalk_log('spam message "' . $ct_result->comment . '"');
-                        cleantalk_after_create_topic('Spam message blocked. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                        cleantalk_after_create_topic(
+                            'Spam message blocked. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                            . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                            . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                            . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                        );
                         fatal_error($ct_answer_text, false);
                     }else{
                         // If post moderation active then set message not approved
                         cleantalk_log('to postmoderation "' . $ct_result->comment . '"');
-                        cleantalk_after_create_topic('Suspicious spam message send to postmoderation. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                        cleantalk_after_create_topic(
+                            'Suspicious spam message send to postmoderation. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                            . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                            . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                            . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                        );
                         $msgOptions['approved'] = 0;
                     }
                 }else{
                     cleantalk_log('spam message "' . $ct_result->comment . '"');
-                    cleantalk_after_create_topic('Spam message blocked. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                    cleantalk_after_create_topic(
+                        'Spam message blocked. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                        . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                        . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                        . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                    );
                     fatal_error($ct_answer_text, false);
                 }
             }else{
                 // all ok, only logging
                 cleantalk_log('allow message for "' . $posterOptions['name'] . '"');
-                cleantalk_after_create_topic('Allow message. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                cleantalk_after_create_topic(
+                    'Allow message. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                    . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                    . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                );
             }
         }
     }
@@ -1103,6 +1136,17 @@ function cleantalk_log($message)
         log_error('CleanTalk: ' . $message, 'user');
     }
 }
+/**
+ * Escape a text value before inserting it into an email body.
+ *
+ * @param string $text
+ * @return string
+ */
+function cleantalk_escape_email_text($text)
+{
+    return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 /**
  * Logging message into SMF log
  * @param string $message
