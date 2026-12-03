@@ -267,7 +267,7 @@ class FirewallUpdater
     }
 
     /**
-     * Checks that the target host of a URL belongs to the known CleanTalk domain allowlist.
+     * Checks that the URL uses HTTPS and its host belongs to the CleanTalk domain allowlist.
      * Prevents SSRF via attacker-controlled host in SFW update file URLs.
      *
      * @param string $url
@@ -278,8 +278,9 @@ class FirewallUpdater
     {
         $allowed_domain = 'cleantalk.org';
         $host = parse_url( $url, PHP_URL_HOST );
+        $scheme = parse_url( $url, PHP_URL_SCHEME );
 
-        if( empty( $host ) ){
+        if( empty( $host ) || ! is_string( $scheme ) || strtolower( $scheme ) !== 'https' ){
             return false;
         }
 
@@ -292,13 +293,26 @@ class FirewallUpdater
         $helper = $this->helper;
         $file_url = trim( $file_url );
 
-        $response_code = $helper::http__request__get_response_code( $file_url );
+        // The HTTP helper's stream fallback follows redirects, so require cURL.
+        if( ! function_exists( 'curl_init' ) ){
+            return array( 'error' => 'CURL_NOT_INSTALLED' );
+        }
+
+        $response_code = $helper::http__request(
+            $file_url,
+            array(),
+            array( 'get_code', 'ssl', 'dont_follow_redirects' )
+        );
 
         if( empty( $response_code['error'] ) ){
 
             if( $response_code == 200 || $response_code == 501 ){
 
-                $gz_data = $helper::http__request__get_content( $file_url );
+                $gz_data = $helper::http__request(
+                    $file_url,
+                    array(),
+                    array( 'get', 'dont_split_to_array', 'ssl', 'dont_follow_redirects' )
+                );
 
                 if( empty( $gz_data['error'] ) ){
 
