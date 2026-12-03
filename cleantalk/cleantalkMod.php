@@ -1400,7 +1400,7 @@ HTML;
         $get_key_template = <<<'HTML'
 <br><br><a target="_blank" href="https://cleantalk.org/register?platform=smf&email={EMAIL}&website={WEBSITE}&product_name=antispam">
     <input type="button" value="{MANUAL_LABEL}" />
-</a> {OR_LABEL} <input name="spbc_get_apikey_auto" type="submit" class="spbc_manual_link" value="{AUTOMATIC_LABEL}" onclick="location.href=location.href.replace('&finishcheck=1','').replace('&ctcheckspam=1','').replace('&ctgetautokey=1','')+'&ctgetautokey=1';return false;"/>
+</a> {OR_LABEL} <input name="spbc_get_apikey_auto" type="submit" class="spbc_manual_link" value="{AUTOMATIC_LABEL}" />
 <br/><br/>
 <div style="font-size: 10pt; color: #666 !important">{EMAIL_NOTICE}</div>
 <div style="font-size: 10pt; color: #666 !important">
