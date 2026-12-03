@@ -15,3 +15,5 @@
 !/package-info.xml
 !/readme*
 !/RoboFile.php
+/cleantalk/vendor/
+/cleantalk/composer.lock

@@ -217,12 +217,71 @@ function cleantalk_sfw_check()
                 if ($ct_result->allow == 0)
                 {
                     $error_tpl=file_get_contents(dirname(__FILE__)."/error.html");
-                    print str_replace('%ERROR_TEXT%',$ct_result->comment,$error_tpl);
+                    $error_text = cleantalk_sanitize_response_comment($ct_result->comment);
+                    print str_replace('%ERROR_TEXT%',$error_text,$error_tpl);
                     die();
                 }
             }
         }
     }
+}
+
+/**
+ * Sanitize comment from CleanTalk server response.
+ *
+ * @param string $comment
+ * @return string
+ */
+function cleantalk_sanitize_response_comment($comment)
+{
+    static $purifier = null;
+
+    try {
+        if ($purifier === null) {
+            $autoload_file = __DIR__ . '/vendor/autoload.php';
+            if (!is_readable($autoload_file)) {
+                throw new \RuntimeException('Runtime dependency autoloader is missing or unreadable.');
+            }
+            require_once $autoload_file;
+
+            if (!class_exists('HTMLPurifier_Config') || !class_exists('HTMLPurifier')) {
+                throw new \RuntimeException('HTML Purifier is not available.');
+            }
+
+            $config = HTMLPurifier_Config::createDefault();
+            $config->set('Core.Encoding', 'UTF-8');
+            $config->set('Core.LexerImpl', 'DirectLex');
+            $config->set('HTML.Doctype', 'HTML 4.01 Transitional');
+            $config->set('HTML.TidyLevel', 'none');
+            $config->set('HTML.Allowed', implode(',', array(
+                'a[target|href|class|style]',
+                'p[class|style]',
+                'br',
+                'div[class|style]',
+                'font[style|color|size]',
+            )));
+            $config->set('URI.AllowedSchemes', array(
+                'http' => true,
+                'https' => true,
+                'mailto' => true,
+            ));
+            $config->set('Attr.AllowedFrameTargets', array('_blank', '_self'));
+
+            // The installed mod may be read-only, so do not write definition caches.
+            $config->set('Cache.DefinitionImpl', null);
+
+            $purifier = new HTMLPurifier($config);
+        }
+
+        return $purifier->purify($comment);
+    } catch (\Exception $error) {
+        error_log('CleanTalk: HTML sanitization failed; using plain text: ' . $error->getMessage());
+    } catch (\Throwable $error) {
+        error_log('CleanTalk: HTML sanitization failed; using plain text: ' . $error->getMessage());
+    }
+
+    $purifier = null;
+    return htmlspecialchars(strip_tags($comment), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 //Recursevely gets data from array
@@ -558,7 +617,7 @@ function cleantalk_check_register(&$regOptions, $theme_vars){
         if($ct_result->errno != 0 && !cleantalk_is_valid_js())
         {
             cleantalk_log('deny registration (errno !=0, invalid js test)' . strip_tags($ct_result->comment));
-            fatal_error('CleanTalk: ' . strip_tags($ct_result->comment,"<p><a>"), false);
+            fatal_error('CleanTalk: ' . cleantalk_sanitize_response_comment($ct_result->comment), false);
             return;
         }
 
@@ -587,7 +646,7 @@ function cleantalk_check_register(&$regOptions, $theme_vars){
             // this is bot, stop registration
             cleantalk_log('deny registration' . strip_tags($ct_result->comment));
             cleantalk_after_create_topic('Deny registration. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
-            fatal_error('CleanTalk: ' . strip_tags($ct_result->comment,"<p><a>"), false);
+            fatal_error('CleanTalk: ' . cleantalk_sanitize_response_comment($ct_result->comment), false);
         } else {
             // all ok, only logging
             cleantalk_log('allow regisration for "' . $regOptions['username'] . '"');
