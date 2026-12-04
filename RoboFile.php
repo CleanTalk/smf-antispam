@@ -111,6 +111,10 @@ class RoboFile extends \Robo\Tasks
 
     private function createModArchive()
     {
+        if (!is_file(__DIR__ . '/cleantalk/vendor/autoload.php')) {
+            throw new RuntimeException('Install runtime dependencies first: composer --working-dir=cleantalk install --no-dev --prefer-dist');
+        }
+
         $zip = new ZipArchive();
         $filename = self::PACKAGE . '-' . self::VERSION . '.zip';
         if ($zip->open($this->getBuildDir() . DIRECTORY_SEPARATOR . $filename, ZipArchive::CREATE) !== true) {
@@ -121,6 +125,22 @@ class RoboFile extends \Robo\Tasks
         $zip->addGlob('*.txt');
         $zip->addGlob('languages/*.xml');
         $zip->addGlob('upgrades/*.*');
+        $sourceDir = __DIR__ . DIRECTORY_SEPARATOR . 'cleantalk';
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($sourceDir, FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($files as $file) {
+            if ($file->isFile()) {
+                $relativePath = 'cleantalk/' . str_replace(
+                    DIRECTORY_SEPARATOR,
+                    '/',
+                    substr($file->getPathname(), strlen($sourceDir) + 1)
+                );
+                if (!$zip->addFile($file->getPathname(), $relativePath)) {
+                    throw new RuntimeException('Could not add file to zip: ' . $relativePath);
+                }
+            }
+        }
         $zip->deleteName('RoboFile.php'); //self
         $zip->close();
         $this->say("Created zip $filename");

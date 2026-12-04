@@ -97,9 +97,11 @@ Mod has admin settings on page Admin - Features and options - Configuration - Mo
 
 [b]Compatibility Notes[/b]
 SMF 2.0 and up
+PHP 5.6 or later. HTML Purifier is bundled for filtering HTML in custom/search form block messages; Composer and the DOM extension are not required on the forum server.
 
 [b]License[/b]
 [url="http://www.gnu.org/copyleft/gpl.html"]GNU General Public License[/url]
+Bundled HTML Purifier: LGPL-2.1-or-later. See cleantalk/vendor/ezyang/htmlpurifier/LICENSE.
 
 [b]Changelog[/b]
 [url="https://github.com/CleanTalk/smf-antispam/blob/master/CHANGELOG"]See on github[/url]

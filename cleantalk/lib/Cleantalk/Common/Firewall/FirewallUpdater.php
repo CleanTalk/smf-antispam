@@ -132,6 +132,9 @@ class FirewallUpdater
 
                 if( empty( $blacklists['error'] ) ){
                     if( ! empty( $blacklists['file_url'] ) ){
+                        if( ! $this->isAllowedHost( $blacklists['file_url'] ) ){
+                            return array( 'error' => 'SFW_UPDATE: FILE_URL_HOST_NOT_ALLOWED' );
+                        }
                         $data = $this->unpackData( $blacklists['file_url'] );
                         if( empty( $data['error'] ) ) {
                             return Helper::http__request__rc_to_host(
@@ -160,6 +163,10 @@ class FirewallUpdater
             }elseif( $file_urls && $url_count > $current_url ){
 
                 $file_url = 'https://' . str_replace( 'multifiles', $current_url, $file_urls );
+
+                if( ! $this->isAllowedHost( $file_url ) ){
+                    return array( 'error' => 'SFW_UPDATE: FILE_URL_HOST_NOT_ALLOWED' );
+                }
 
                 $lines = $this->unpackData( $file_url );
                 if( empty( $lines['error'] ) ) {
@@ -259,18 +266,53 @@ class FirewallUpdater
         return $result;
     }
 
+    /**
+     * Checks that the URL uses HTTPS and its host belongs to the CleanTalk domain allowlist.
+     * Prevents SSRF via attacker-controlled host in SFW update file URLs.
+     *
+     * @param string $url
+     *
+     * @return bool
+     */
+    private function isAllowedHost( $url )
+    {
+        $allowed_domain = 'cleantalk.org';
+        $host = parse_url( $url, PHP_URL_HOST );
+        $scheme = parse_url( $url, PHP_URL_SCHEME );
+
+        if( empty( $host ) || ! is_string( $scheme ) || strtolower( $scheme ) !== 'https' ){
+            return false;
+        }
+
+        return $host === $allowed_domain
+            || substr( $host, - ( strlen( $allowed_domain ) + 1 ) ) === '.' . $allowed_domain;
+    }
+
     private function unpackData( $file_url )
     {
         $helper = $this->helper;
         $file_url = trim( $file_url );
 
-        $response_code = $helper::http__request__get_response_code( $file_url );
+        // The HTTP helper's stream fallback follows redirects, so require cURL.
+        if( ! function_exists( 'curl_init' ) ){
+            return array( 'error' => 'CURL_NOT_INSTALLED' );
+        }
+
+        $response_code = $helper::http__request(
+            $file_url,
+            array(),
+            array( 'get_code', 'ssl', 'dont_follow_redirects' )
+        );
 
         if( empty( $response_code['error'] ) ){
 
             if( $response_code == 200 || $response_code == 501 ){
 
-                $gz_data = $helper::http__request__get_content( $file_url );
+                $gz_data = $helper::http__request(
+                    $file_url,
+                    array(),
+                    array( 'get', 'dont_split_to_array', 'ssl', 'dont_follow_redirects' )
+                );
 
                 if( empty( $gz_data['error'] ) ){
 

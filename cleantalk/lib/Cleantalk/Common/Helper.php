@@ -955,7 +955,7 @@ class Helper
 
 			// RETURN if async request
 			if(in_array('async', $presets)) {
-                return true;
+                return 'OK';
             }
 
 			if($result){
