@@ -1137,14 +1137,16 @@ function cleantalk_log($message)
     }
 }
 /**
- * Escape a text value before inserting it into an email body.
+ * Escape email text using SMF's character-set-aware helper.
  *
  * @param string $text
  * @return string
  */
 function cleantalk_escape_email_text($text)
 {
-    return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    global $smcFunc;
+
+    return $smcFunc['htmlspecialchars']((string) $text, ENT_QUOTES | ENT_SUBSTITUTE);
 }
 
 /**
