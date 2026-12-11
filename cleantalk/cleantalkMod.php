@@ -217,12 +217,71 @@ function cleantalk_sfw_check()
                 if ($ct_result->allow == 0)
                 {
                     $error_tpl=file_get_contents(dirname(__FILE__)."/error.html");
-                    print str_replace('%ERROR_TEXT%',$ct_result->comment,$error_tpl);
+                    $error_text = cleantalk_sanitize_response_comment($ct_result->comment);
+                    print str_replace('%ERROR_TEXT%',$error_text,$error_tpl);
                     die();
                 }
             }
         }
     }
+}
+
+/**
+ * Sanitize comment from CleanTalk server response.
+ *
+ * @param string $comment
+ * @return string
+ */
+function cleantalk_sanitize_response_comment($comment)
+{
+    static $purifier = null;
+
+    try {
+        if ($purifier === null) {
+            $autoload_file = __DIR__ . '/vendor/autoload.php';
+            if (!is_readable($autoload_file)) {
+                throw new \RuntimeException('Runtime dependency autoloader is missing or unreadable.');
+            }
+            require_once $autoload_file;
+
+            if (!class_exists('HTMLPurifier_Config') || !class_exists('HTMLPurifier')) {
+                throw new \RuntimeException('HTML Purifier is not available.');
+            }
+
+            $config = HTMLPurifier_Config::createDefault();
+            $config->set('Core.Encoding', 'UTF-8');
+            $config->set('Core.LexerImpl', 'DirectLex');
+            $config->set('HTML.Doctype', 'HTML 4.01 Transitional');
+            $config->set('HTML.TidyLevel', 'none');
+            $config->set('HTML.Allowed', implode(',', array(
+                'a[target|href|class|style]',
+                'p[class|style]',
+                'br',
+                'div[class|style]',
+                'font[style|color|size]',
+            )));
+            $config->set('URI.AllowedSchemes', array(
+                'http' => true,
+                'https' => true,
+                'mailto' => true,
+            ));
+            $config->set('Attr.AllowedFrameTargets', array('_blank', '_self'));
+
+            // The installed mod may be read-only, so do not write definition caches.
+            $config->set('Cache.DefinitionImpl', null);
+
+            $purifier = new HTMLPurifier($config);
+        }
+
+        return $purifier->purify($comment);
+    } catch (\Exception $error) {
+        error_log('CleanTalk: HTML sanitization failed; using plain text: ' . $error->getMessage());
+    } catch (\Throwable $error) {
+        error_log('CleanTalk: HTML sanitization failed; using plain text: ' . $error->getMessage());
+    }
+
+    $purifier = null;
+    return htmlspecialchars(strip_tags($comment), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 //Recursevely gets data from array
@@ -558,7 +617,7 @@ function cleantalk_check_register(&$regOptions, $theme_vars){
         if($ct_result->errno != 0 && !cleantalk_is_valid_js())
         {
             cleantalk_log('deny registration (errno !=0, invalid js test)' . strip_tags($ct_result->comment));
-            fatal_error('CleanTalk: ' . strip_tags($ct_result->comment,"<p><a>"), false);
+            fatal_error('CleanTalk: ' . cleantalk_sanitize_response_comment($ct_result->comment), false);
             return;
         }
 
@@ -586,12 +645,19 @@ function cleantalk_check_register(&$regOptions, $theme_vars){
         if ($ct_result->allow == 0){
             // this is bot, stop registration
             cleantalk_log('deny registration' . strip_tags($ct_result->comment));
-            cleantalk_after_create_topic('Deny registration. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
-            fatal_error('CleanTalk: ' . strip_tags($ct_result->comment,"<p><a>"), false);
+            cleantalk_after_create_topic(
+                'Deny registration. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
+            fatal_error('CleanTalk: ' . cleantalk_sanitize_response_comment($ct_result->comment), false);
         } else {
             // all ok, only logging
             cleantalk_log('allow regisration for "' . $regOptions['username'] . '"');
-            cleantalk_after_create_topic('Allow registration. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Allow registration. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
         }
     }
 
@@ -672,12 +738,19 @@ function cleantalk_check_personal_messages($recipients, $from, $subject, $messag
         if ($ct_result->allow == 0){
             // this is bot, stop registration
             cleantalk_log('deny personal message' . strip_tags($ct_result->comment));
-            cleantalk_after_create_topic('Deny personal message. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Deny personal message. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
             fatal_error('CleanTalk: ' . strip_tags($ct_result->comment,"<p><a>"), false);
         } else {
             // all ok, only logging
             cleantalk_log('allow personal message for "' . $filtered_from . '"');
-            cleantalk_after_create_topic('Allow personal message. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email);
+            cleantalk_after_create_topic(
+                'Allow personal message. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+            );
         }
     }
 }
@@ -804,23 +877,42 @@ function cleantalk_check_message(&$msgOptions, $topicOptions, $posterOptions){
                 if ( !empty($modSettings['cleantalk_automod']) && $modSettings['cleantalk_automod'] ) {
                     if ($ct_result->stop_queue == 1){
                         cleantalk_log('spam message "' . $ct_result->comment . '"');
-                        cleantalk_after_create_topic('Spam message blocked. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                        cleantalk_after_create_topic(
+                            'Spam message blocked. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                            . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                            . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                            . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                        );
                         fatal_error($ct_answer_text, false);
                     }else{
                         // If post moderation active then set message not approved
                         cleantalk_log('to postmoderation "' . $ct_result->comment . '"');
-                        cleantalk_after_create_topic('Suspicious spam message send to postmoderation. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                        cleantalk_after_create_topic(
+                            'Suspicious spam message send to postmoderation. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                            . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                            . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                            . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                        );
                         $msgOptions['approved'] = 0;
                     }
                 }else{
                     cleantalk_log('spam message "' . $ct_result->comment . '"');
-                    cleantalk_after_create_topic('Spam message blocked. Reason: ' . strip_tags($ct_result->comment).'. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                    cleantalk_after_create_topic(
+                        'Spam message blocked. Reason: ' . cleantalk_escape_email_text(strip_tags($ct_result->comment))
+                        . '. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                        . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                        . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                    );
                     fatal_error($ct_answer_text, false);
                 }
             }else{
                 // all ok, only logging
                 cleantalk_log('allow message for "' . $posterOptions['name'] . '"');
-                cleantalk_after_create_topic('Allow message. <br/>Username: '. $ct_request->sender_nickname.'<br/>E-mail'.$ct_request->sender_email.'<br/>Message: '.$ct_request->message);
+                cleantalk_after_create_topic(
+                    'Allow message. <br/>Username: ' . cleantalk_escape_email_text($ct_request->sender_nickname)
+                    . '<br/>E-mail' . cleantalk_escape_email_text($ct_request->sender_email)
+                    . '<br/>Message: ' . cleantalk_escape_email_text($ct_request->message)
+                );
             }
         }
     }
@@ -1044,6 +1136,19 @@ function cleantalk_log($message)
         log_error('CleanTalk: ' . $message, 'user');
     }
 }
+/**
+ * Escape email text using SMF's character-set-aware helper.
+ *
+ * @param string $text
+ * @return string
+ */
+function cleantalk_escape_email_text($text)
+{
+    global $smcFunc;
+
+    return $smcFunc['htmlspecialchars']((string) $text, ENT_QUOTES | ENT_SUBSTITUTE);
+}
+
 /**
  * Logging message into SMF log
  * @param string $message
@@ -1273,44 +1378,100 @@ function template_cleantalk_below()
 
 function cleantalk_buffer($buffer)
 {
-
-  global $modSettings, $user_info, $txt;
+    global $modSettings, $user_info, $txt;
 
     if (SMF == 'SSI')
         return $buffer;
 
     if(isset($_GET['action'], $_GET['area']) && $_GET['action'] == 'admin' && $_GET['area'] == 'modsettings'){
 
-    // Key auto getting, Key buttons, Control panel button
-    $cleantalk_api_key = isset( $modSettings['cleantalk_api_key'] ) ? $modSettings['cleantalk_api_key'] : '';
-    $cleantalk_key_html = '<input type="text" name="cleantalk_api_key" id="cleantalk_api_key" value="'.$cleantalk_api_key.'" class="input_text">';
-    if (isset($modSettings['cleantalk_api_key_is_ok']) && $modSettings['cleantalk_api_key_is_ok'] == '1')
-    {
-      $cleantalk_key_html .= "&nbsp<span style='color: green;'>".$txt['cleantalk_key_valid']."</span>";
-      if (isset($modSettings['cleantalk_account_name_ob']) && $modSettings['cleantalk_account_name_ob'] != '')
-        $cleantalk_key_html.= "<br><b>".$txt['cleantalk_account_name_ob']." ".$modSettings['cleantalk_account_name_ob']."</b>";
-      elseif (isset($modSettings['cleantalk_moderate_ip']) && $modSettings['cleantalk_moderate_ip'] == '1' && isset($modSettings['cleantalk_ip_license']) && $modSettings['cleantalk_ip_license'] != '')
-        $cleantalk_key_html.= "<br><b>".$txt['cleantalk_moderate_ip']." ".$modSettings['cleantalk_ip_license']."</b>";
-      if (isset($modSettings['cleantalk_user_token']) && !empty($modSettings['cleantalk_user_token'])) {
-        $cleantalk_key_html .= '<br><br><a target="_blank" href="https://cleantalk.org/my?user_token='.$modSettings['cleantalk_user_token'].'&cp_mode=antispam" style="display: inline-block;"><input type="button" value="'.$txt['cleantalk_get_statistics'].'"></a><br><br>';
-      }
-    }
-    else
-    {
-      $cleantalk_key_html .= "&nbsp<span style='color: red;'>".((isset($modSettings['cleantalk_errors']) && !empty($modSettings['cleantalk_errors'])) ? $modSettings['cleantalk_errors'] : $txt['cleantalk_key_not_valid'])."</span>";
-      $cleantalk_key_html .= "<br><br><a target='_blank' href='https://cleantalk.org/register?platform=smf&email=".urlencode($user_info['email'])."&website=".urlencode($_SERVER['SERVER_NAME'])."&product_name=antispam'>
-                    <input type='button' value='".$txt['cleantalk_get_access_manually']."' />
-                </a> {$txt['cleantalk_get_access_key_or']} ";
-      $cleantalk_key_html .= '<input name="spbc_get_apikey_auto" type="submit" class="spbc_manual_link" value="'.$txt['cleantalk_get_access_automatically'].'" onclick="location.href=location.href.replace(\'&finishcheck=1\',\'\').replace(\'&ctcheckspam=1\',\'\').replace(\'&ctgetautokey=1\',\'\')+\'&ctgetautokey=1\';return false;"/>';
-      $cleantalk_key_html .= "<br/><br/>";
-      $cleantalk_key_html .= "<div style='font-size: 10pt; color: #666 !important'>" . sprintf($txt['cleantalk_admin_email_will_be_used'], $user_info['email']) . "</div>";
-      $cleantalk_key_html .= "<div style='font-size: 10pt; color: #666 !important'><a target='__blank' style='color:#BBB;' href='https://cleantalk.org/publicoffer'> ".$txt['cleantalk_license_agreement']." </a></div><br><br>";
-    }
+        $key_template = <<<'HTML'
+<input type="text" name="cleantalk_api_key" id="cleantalk_api_key" value="{API_KEY}" class="input_text">{KEY_STATUS}{ACCOUNT_INFO}{ACTION_BUTTONS}
+HTML;
+        $status_template = <<<'HTML'
+&nbsp<span style="color: {COLOR};">{MESSAGE}</span>
+HTML;
+        $account_template = <<<'HTML'
+<br><b>{LABEL} {VALUE}</b>
+HTML;
+        $statistics_template = <<<'HTML'
+<br><br><a target="_blank" href="https://cleantalk.org/my?user_token={USER_TOKEN}&cp_mode=antispam" style="display: inline-block;">
+    <input type="button" value="{STATISTICS_LABEL}">
+</a><br><br>
+HTML;
+        $get_key_template = <<<'HTML'
+<br><br><a target="_blank" href="https://cleantalk.org/register?platform=smf&email={EMAIL}&website={WEBSITE}&product_name=antispam">
+    <input type="button" value="{MANUAL_LABEL}" />
+</a> {OR_LABEL} <input name="spbc_get_apikey_auto" type="submit" class="spbc_manual_link" value="{AUTOMATIC_LABEL}" />
+<br/><br/>
+<div style="font-size: 10pt; color: #666 !important">{EMAIL_NOTICE}</div>
+<div style="font-size: 10pt; color: #666 !important">
+    <a target="__blank" style="color:#BBB;" href="https://cleantalk.org/publicoffer"> {AGREEMENT_LABEL} </a>
+</div><br><br>
+HTML;
 
-    $buffer = preg_replace('/<input type="text" name="cleantalk_api_key" id="cleantalk_api_key" value="'.$cleantalk_api_key.'"\s?(class="input_text")?\s?\/?>/',$cleantalk_key_html, $buffer, 1);
+        $cleantalk_api_key = isset($modSettings['cleantalk_api_key']) ? $modSettings['cleantalk_api_key'] : '';
+        $account_info = '';
+        $action_buttons = '';
 
-  }
-  return $buffer;
+        if (isset($modSettings['cleantalk_api_key_is_ok']) && $modSettings['cleantalk_api_key_is_ok'] == '1') {
+            $key_status = strtr($status_template, array(
+                '{COLOR}' => 'green',
+                '{MESSAGE}' => $txt['cleantalk_key_valid'],
+            ));
+
+            if (isset($modSettings['cleantalk_account_name_ob']) && $modSettings['cleantalk_account_name_ob'] != '') {
+                $account_info = strtr($account_template, array(
+                    '{LABEL}' => $txt['cleantalk_account_name_ob'],
+                    '{VALUE}' => $modSettings['cleantalk_account_name_ob'],
+                ));
+            } elseif (isset($modSettings['cleantalk_moderate_ip']) && $modSettings['cleantalk_moderate_ip'] == '1' && isset($modSettings['cleantalk_ip_license']) && $modSettings['cleantalk_ip_license'] != '') {
+                $account_info = strtr($account_template, array(
+                    '{LABEL}' => $txt['cleantalk_moderate_ip'],
+                    '{VALUE}' => $modSettings['cleantalk_ip_license'],
+                ));
+            }
+
+            if (isset($modSettings['cleantalk_user_token']) && !empty($modSettings['cleantalk_user_token'])) {
+                $action_buttons = strtr($statistics_template, array(
+                    '{USER_TOKEN}' => $modSettings['cleantalk_user_token'],
+                    '{STATISTICS_LABEL}' => $txt['cleantalk_get_statistics'],
+                ));
+            }
+        } else {
+            $key_status = strtr($status_template, array(
+                '{COLOR}' => 'red',
+                '{MESSAGE}' => !empty($modSettings['cleantalk_errors']) ? $modSettings['cleantalk_errors'] : $txt['cleantalk_key_not_valid'],
+            ));
+            $action_buttons = strtr($get_key_template, array(
+                '{EMAIL}' => urlencode($user_info['email']),
+                '{WEBSITE}' => urlencode($_SERVER['SERVER_NAME']),
+                '{MANUAL_LABEL}' => $txt['cleantalk_get_access_manually'],
+                '{OR_LABEL}' => $txt['cleantalk_get_access_key_or'],
+                '{AUTOMATIC_LABEL}' => $txt['cleantalk_get_access_automatically'],
+                '{EMAIL_NOTICE}' => sprintf($txt['cleantalk_admin_email_will_be_used'], $user_info['email']),
+                '{AGREEMENT_LABEL}' => $txt['cleantalk_license_agreement'],
+            ));
+        }
+
+        $cleantalk_key_html = strtr($key_template, array(
+            '{API_KEY}' => htmlspecialchars($cleantalk_api_key, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            '{KEY_STATUS}' => $key_status,
+            '{ACCOUNT_INFO}' => $account_info,
+            '{ACTION_BUTTONS}' => $action_buttons,
+        ));
+
+        $buffer = preg_replace_callback(
+            '/<input type="text" name="cleantalk_api_key" id="cleantalk_api_key" value="[^"]*"\s?(class="input_text")?\s?\/?>/',
+            function ($matches) use ($cleantalk_key_html) {
+                return $cleantalk_key_html;
+            },
+            $buffer,
+            1
+        );
+
+    }
+    return $buffer;
 }
 
 /**

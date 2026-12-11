@@ -77,9 +77,20 @@ abstract class RemoteCalls
      */
     public function perform()
     {
-        $action = strtolower( Get::get( 'spbc_remote_call_action' ) );
-        $token  = strtolower( Get::get( 'spbc_remote_call_token' ) );
+        $action = Get::get( 'spbc_remote_call_action' );
+        $token  = Get::get( 'spbc_remote_call_token' );
 
+        if(
+            ! is_string( $action ) ||
+            ! is_string( $token ) ||
+            ! is_string( $this->api_key ) ||
+            $this->api_key === '' ||
+            ! hash_equals( md5( $this->api_key ), strtolower( $token ) )
+        ){
+            die( 'FAIL ' . json_encode( array( 'error' => 'WRONG_TOKEN' ) ) );
+        }
+
+        $action = strtolower( $action );
         $actions = $this->available_rc_actions;
 
         if( count( $actions ) !== 0 && array_key_exists( $action, $actions ) ){
@@ -97,39 +108,38 @@ abstract class RemoteCalls
 
                 $this->setLastCall( $action );
 
-                // Check API key
-                if( $token === strtolower( md5( $this->api_key ) ) ){
+                // Flag to let plugin know that Remote Call is running.
+                $this->rc_running = true;
 
-                    // Flag to let plugin know that Remote Call is running.
-                    $this->rc_running = true;
+                $action_method = 'action__' . $action;
 
-                    $action_method = 'action__' . $action;
+                if( method_exists( static::class, $action_method ) ){
 
-                    if( method_exists( static::class, $action_method ) ){
-
-                        // Delay before perform action;
-                        if ( Get::get( 'delay' ) ) {
-                            sleep(Get::get('delay'));
+                    // Delay before perform action;
+                    $delay = Get::get('delay');
+                    if ( $delay ) {
+                        $delay = is_scalar($delay) && $delay > 0 ? (int)$delay : 0;
+                        $delay = min( 3, $delay);
+                        if ( $delay > 0 ) {
+                            sleep( $delay );
                         }
+                    }
+                    $action_result = static::$action_method();
 
-                        $action_result = static::$action_method();
+                    $response = empty( $action_result['error'] )
+                        ? 'OK'
+                        : 'FAIL ' . json_encode( array( 'error' => $action_result['error'] ) );
 
-                        $response = empty( $action_result['error'] )
-                            ? 'OK'
-                            : 'FAIL ' . json_encode( array( 'error' => $action_result['error'] ) );
+                    if( ! Get::get( 'continue_execution' ) ){
 
-                        if( ! Get::get( 'continue_execution' ) ){
+                        die( $response );
 
-                            die( $response );
+                    }
 
-                        }
+                    return $response;
 
-                        return $response;
-
-                    }else
-                        $out = 'FAIL '.json_encode(array('error' => 'UNKNOWN_ACTION_METHOD'));
                 }else
-                    $out = 'FAIL '.json_encode(array('error' => 'WRONG_TOKEN'));
+                    $out = 'FAIL '.json_encode(array('error' => 'UNKNOWN_ACTION_METHOD'));
             }else
                 $out = 'FAIL '.json_encode(array('error' => 'TOO_MANY_ATTEMPTS'));
         }else

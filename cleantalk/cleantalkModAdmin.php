@@ -120,14 +120,29 @@ function cleantalk_general_mod_settings($return_config = false)
         return $config_vars;
     }
 
+    isAllowedTo('admin_forum');
+
+    $is_settings_submission = isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST'
+        && isset($_GET['save']);
+    $is_auto_key_submission = $is_settings_submission && isset($_POST['spbc_get_apikey_auto']);
+
+    if ( $is_settings_submission ) {
+        // SMF 2.0 and 2.1: verify the POST session token before API calls or settings updates.
+        checkSession('post');
+        // SMF 2.1: also consume a dedicated one-time token, leaving admin-dbsc for saveDBSettings().
+        // SMF 2.0 has no validateToken(); checkSession('post') provides its native CSRF protection.
+        if ( function_exists('validateToken') ) {
+            validateToken('cleantalk-settings');
+        }
+    }
+
     $key_is_valid       = false;
     $key_has_obtained_via_get_auto = false;
     $get_key_auto_error = '';
     $npt_error          = '';
     $work_key           = '';
 
-    // perform get key auto first, if GET param exists
-    if ( !empty($_GET['ctgetautokey']) ) {
+    if ( $is_auto_key_submission ) {
         $result = CleantalkAPI::method__get_api_key(
             'antispam',
             $user_info['email'],
@@ -153,7 +168,7 @@ function cleantalk_general_mod_settings($return_config = false)
         $settings_array['cleantalk_api_key_is_ok'] = '0';
     }
 
-    if (count($_POST) && !$key_has_obtained_via_get_auto) {
+    if ($is_settings_submission && !$is_auto_key_submission) {
         $work_key = Post::get('cleantalk_api_key');
     }
 
@@ -161,7 +176,7 @@ function cleantalk_general_mod_settings($return_config = false)
     $key_is_valid = $key_has_obtained_via_get_auto || CleantalkHelper::key_is_correct($work_key);
 
     // if key still not gained
-    if ($key_has_obtained_via_get_auto || count($_POST) ) {
+    if ($key_has_obtained_via_get_auto || ($is_settings_submission && !$is_auto_key_submission)) {
         if ( $key_is_valid ) {
             $result = CleantalkAPI::method__notice_paid_till(
                 $work_key,
@@ -229,10 +244,23 @@ function cleantalk_general_mod_settings($return_config = false)
         updateSettings($settings_array, false);
     }
 
-    if ( isset($_GET['save']) ) {
-        checkSession();
-        saveDBSettings($config_vars);
+    if ( $is_settings_submission ) {
+        // Do not overwrite an automatically obtained key with the old value submitted by the form.
+        if ( !$is_auto_key_submission ) {
+            saveDBSettings($config_vars);
+        }
         redirectexit('action=admin;area=modsettings;sa=cleantalk');
+    }
+
+    // SMF 2.1: add the dedicated token as a hidden field next to the API key.
+    // SMF 2.0 skips this block and uses the session token already present in the settings form.
+    if ( function_exists('createToken') ) {
+        createToken('cleantalk-settings');
+        $config_vars[1]['postinput'] = sprintf(
+            '<input type="hidden" name="%s" value="%s">',
+            htmlspecialchars($context['cleantalk-settings_token_var'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            htmlspecialchars($context['cleantalk-settings_token'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+        );
     }
 
     prepareDBSettingContext($config_vars);
