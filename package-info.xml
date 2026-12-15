@@ -105,6 +105,7 @@
     <upgrade from="2.38">
         <require-dir name="cleantalk" destination="$sourcedir">Copying extension files</require-dir>
         <readme type="inline" parsebbc="true">
+			- Fix: Loaded anti-spam JavaScript and tracked form timing according to enabled server checks instead of the user's post count.
             - Fix: Hardened Remote Call authorization and SpamFireWall database downloads.
             - Fix: Sanitized API response HTML and escaped SpamFireWall page and email output.
             - Fix: Protected settings and automatic API key retrieval against CSRF.

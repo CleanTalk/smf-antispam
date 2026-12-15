@@ -1087,16 +1087,47 @@ function cleantalk_print_js_input()
     return $js;
 }
 /**
+ * Whether the current user can submit a form checked by CleanTalk.
+ *
+ * @return bool
+ */
+function cleantalk_user_needs_js()
+{
+    global $user_info, $modSettings;
+
+    if (!empty($user_info['is_admin'])) {
+        return false;
+    }
+
+    $is_newbie = isset($user_info['groups'][1]) && $user_info['groups'][1] === 4;
+
+    return !empty($user_info['is_guest'])
+        || ($is_newbie && (
+            !empty($modSettings['cleantalk_first_post_checking'])
+            || !empty($modSettings['cleantalk_check_personal_messages'])
+        ))
+        || (!empty($modSettings['cleantalk_api_key_is_ok']) && (
+            !empty($modSettings['cleantalk_check_search_form'])
+            || !empty($modSettings['cleantalk_ccf_checking'])
+        ));
+}
+
+/**
  * Calling by hook integrate_exit
  */
 function cleantalk_exit()
 {
-    global $context, $user_info;
+    global $context;
+
+    if (SMF == 'SSI') {
+        return;
+    }
+
     if (
         isset($context['template_layers']) &&
         is_array($context['template_layers']) &&
         in_array('body', $context['template_layers']) &&
-        ($user_info['is_guest'] || $user_info['posts'] == 0)
+        cleantalk_user_needs_js()
     ) {
         cleantalk_store_form_start_time();
     }
@@ -1191,8 +1222,7 @@ function cleantalk_load()
         isset($context['template_layers']) &&
         is_array($context['template_layers']) &&
         in_array('body', $context['template_layers']) &&
-        ($user_info['is_guest'] || $user_info['posts'] == 0) &&
-        !$user_info['is_admin']//!cleantalk_is_valid_js()
+        cleantalk_user_needs_js()
     ) {
 
         // Output JS for users

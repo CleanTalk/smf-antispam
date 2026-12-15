@@ -1,5 +1,6 @@
 Version 2.39 Dec 15, 2026
 ------------------------------
+- Fix: Loaded anti-spam JavaScript and tracked form timing according to enabled server checks instead of the user's post count.
 - Fix: Hardened Remote Call authorization and request parameter handling.
 - Fix: Restricted SpamFireWall database downloads to allowed HTTPS hosts with certificate verification and redirects disabled.
 - Fix: Escaped SpamFireWall block page URLs.
