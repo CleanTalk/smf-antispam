@@ -1,5 +1,5 @@
 ﻿MOD [b]Анти-спам от Cleantalk[/b]
-Версия: 2.38
+Версия: 2.39
 
 Анти-спам от Cleantalk с защитой против автоматического и ручного спама.
 Без капчи, без вопросов, без подсчета животных, без паззлов и т.д
@@ -30,5 +30,4 @@ SMF 2.0 и выше
 [url=https://cleantalk.org/]CleanTalk сайт[/url]
 
 [url=https://github.com/CleanTalk/smf-antispam]Github репозиторий[/url]
-
 

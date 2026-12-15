@@ -8,7 +8,7 @@
 class RoboFile extends \Robo\Tasks
 {
     const PACKAGE = 'antispam_cleantalk_smf';
-    const VERSION = '2.38';
+    const VERSION = '2.39';
 
     const SMF_VERSION = '2.0.19'; // for forumPrepare
 

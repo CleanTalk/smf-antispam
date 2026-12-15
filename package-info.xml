@@ -4,7 +4,7 @@
 	<id>cleantalk:antispam</id>
 	<name>Anti-Spam by CleanTalk</name>
 	<type>modification</type>
-	<version>2.38</version>
+	<version>2.39</version>
 	<install for="2.0.0 - 2.0.99, 2.1.0 - 2.1.99">
 		<readme type="file" parsebbc="true">readme.txt</readme>
 		<readme type="file" parsebbc="true" lang="russian-utf8">readme_russian.txt</readme>
@@ -102,7 +102,17 @@
 			you are being redirected to this mod configuration settings.
 		</redirect>
 	</upgrade>
-    <upgrade from="2.37 - 2.38">
+    <upgrade from="2.38">
+        <require-dir name="cleantalk" destination="$sourcedir">Copying extension files</require-dir>
+        <readme type="inline" parsebbc="true">
+            - Fix: Hardened Remote Call authorization and SpamFireWall database downloads.
+            - Fix: Sanitized API response HTML and escaped SpamFireWall page and email output.
+            - Fix: Protected settings and automatic API key retrieval against CSRF.
+            - Fix: Preserved forum character-set handling in email notifications.
+            - Build: Bundled locked runtime dependencies and fixed ZIP packaging.
+        </readme>
+    </upgrade>
+    <upgrade from="2.37">
 		<!-- Copying new source files -->
 		<require-dir name="cleantalk" destination="$sourcedir">Copying extension files</require-dir>
 		<modification format="xml" type="file">languages/romanian.xml</modification>

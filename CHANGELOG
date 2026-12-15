@@ -1,3 +1,15 @@
+Version 2.39 Dec 15, 2026
+------------------------------
+- Fix: Hardened Remote Call authorization and request parameter handling.
+- Fix: Restricted SpamFireWall database downloads to allowed HTTPS hosts with certificate verification and redirects disabled.
+- Fix: Escaped SpamFireWall block page URLs.
+- Fix: Sanitized API response HTML using HTML Purifier.
+- Fix: Escaped email notification fields using SMF's character-set-aware helper.
+- Fix: Escaped API key output in settings templates.
+- Fix: Required POST requests and CSRF validation for settings changes and automatic API key retrieval.
+- Build: Bundled runtime dependencies and tracked their Composer lock file.
+- Build: Updated Robo and fixed incomplete ZIP packaging.
+
 Version 2.38 Oct 29, 2026
 ------------------------------
 - Upd. BotDetecor. Changing the link to get ct-bot-detector-wrapper.js
