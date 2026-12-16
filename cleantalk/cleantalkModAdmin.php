@@ -224,6 +224,7 @@ function cleantalk_general_mod_settings($return_config = false)
                 } else {
                     // API returns key invalid
                     $settings_array['cleantalk_errors'] = 'Key is not valid!';
+                    $settings_array['cleantalk_api_key_is_ok'] = '0';
                 }
             } else {
                 // API returns error
