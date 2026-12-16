@@ -139,6 +139,11 @@ function cleantalk_sfw_check()
 
             $firewall->run();
         }
+        $is_search_request = (
+            !empty($modSettings['cleantalk_check_search_form'])
+            && $_SERVER['REQUEST_METHOD'] == 'POST'
+            && strpos($_SERVER['REQUEST_URI'], 'action=search') !== false
+        );
 
         if (
             /* Check all post query */
@@ -155,11 +160,7 @@ function cleantalk_sfw_check()
                 && strpos($_SERVER['REQUEST_URI'], 'action=search') === false
             )
             /* Check search form */
-            || (
-                !empty($modSettings['cleantalk_check_search_form'])
-                && $_SERVER['REQUEST_METHOD'] == 'POST'
-                && strpos($_SERVER['REQUEST_URI'], 'action=search') !== false
-            )
+            || $is_search_request
         ){
 
             $ct_temp_msg_data = cleantalkGetFields($_POST);
@@ -197,7 +198,16 @@ function cleantalk_sfw_check()
 
                 $ct_request->event_token = isset($_POST['ct_bot_detector_event_token']) ? $_POST['ct_bot_detector_event_token'] : '';
 
-                $ct_request->post_info = json_encode(array('post_url' => isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '', 'comment_type' => 'feedback_custom_contact_forms'));
+                $post_info = [];
+                $post_info['post_url'] = isset($_SERVER['HTTP_REFERER'])
+                    ? $_SERVER['HTTP_REFERER']
+                    : '';
+                $post_info['comment_type'] = $is_search_request
+                    ? 'site_search'
+                    : 'feedback_custom_contact_forms';
+
+                $ct_request->post_info = json_encode($post_info);
+
                 $ct_request->sender_info = json_encode(
                     array(
                         'REFFERRER'              => isset($_SERVER['HTTP_REFERER'])      ? $_SERVER['HTTP_REFERER']     : null,
