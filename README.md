@@ -1,7 +1,7 @@
 # Simple Machines Forum (SMF) Antispam mod
 ================
 
-* **Version:** 2.38
+* **Version:** 2.39
 * **License:** GNU General Public License  
 * **Compatible with:** SMF 2.0 and up  
 * **Languages:** English, Russian, Romanian  

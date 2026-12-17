@@ -8,9 +8,9 @@
 class RoboFile extends \Robo\Tasks
 {
     const PACKAGE = 'antispam_cleantalk_smf';
-    const VERSION = '2.37';
+    const VERSION = '2.39';
 
-    const SMF_VERSION = '2.0.14'; // for forumPrepare
+    const SMF_VERSION = '2.0.19'; // for forumPrepare
 
     /**
      * Build SMF zip-package
@@ -111,18 +111,53 @@ class RoboFile extends \Robo\Tasks
 
     private function createModArchive()
     {
+        if (!is_file(__DIR__ . '/cleantalk/vendor/autoload.php')) {
+            throw new RuntimeException('Install runtime dependencies first: composer --working-dir=cleantalk install --no-dev --prefer-dist');
+        }
+
         $zip = new ZipArchive();
         $filename = self::PACKAGE . '-' . self::VERSION . '.zip';
         if ($zip->open($this->getBuildDir() . DIRECTORY_SEPARATOR . $filename, ZipArchive::CREATE) !== true) {
             throw new RuntimeException('Zip create error');
         }
-        $zip->addGlob('*.php');
-        $zip->addGlob('*.xml');
-        $zip->addGlob('*.txt');
-        $zip->addGlob('languages/*.xml');
-        $zip->addGlob('upgrades/*.*');
-        $zip->deleteName('RoboFile.php'); //self
-        $zip->close();
+        foreach (array('*.php', '*.xml', '*.txt', 'languages/*.xml', 'upgrades/*.*') as $pattern) {
+            $matches = glob(__DIR__ . DIRECTORY_SEPARATOR . $pattern);
+            if ($matches === false) {
+                throw new RuntimeException('Could not find files for zip: ' . $pattern);
+            }
+            foreach ($matches as $file) {
+                if (!is_file($file) || $file === __FILE__) {
+                    continue;
+                }
+                $relativePath = str_replace(
+                    DIRECTORY_SEPARATOR,
+                    '/',
+                    substr($file, strlen(__DIR__) + 1)
+                );
+                if (!$zip->addFile($file, $relativePath)) {
+                    throw new RuntimeException('Could not add file to zip: ' . $relativePath);
+                }
+            }
+        }
+        $sourceDir = __DIR__ . DIRECTORY_SEPARATOR . 'cleantalk';
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($sourceDir, FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($files as $file) {
+            if ($file->isFile()) {
+                $relativePath = 'cleantalk/' . str_replace(
+                    DIRECTORY_SEPARATOR,
+                    '/',
+                    substr($file->getPathname(), strlen($sourceDir) + 1)
+                );
+                if (!$zip->addFile($file->getPathname(), $relativePath)) {
+                    throw new RuntimeException('Could not add file to zip: ' . $relativePath);
+                }
+            }
+        }
+        if (!$zip->close()) {
+            throw new RuntimeException('Could not close zip: ' . $filename);
+        }
         $this->say("Created zip $filename");
     }
 

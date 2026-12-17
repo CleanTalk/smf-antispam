@@ -1,0 +1,14 @@
+{
+    "name": "cleantalk/smf-antispam-runtime",
+    "description": "Runtime dependencies bundled with the CleanTalk SMF mod.",
+    "require": {
+        "php": ">=5.6",
+        "ezyang/htmlpurifier": "^4.19"
+    },
+    "config": {
+        "platform": {
+            "php": "5.6.40"
+        },
+        "sort-packages": true
+    }
+}

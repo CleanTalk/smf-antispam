@@ -33,7 +33,7 @@ class Get extends SuperGlobalVariables{
 		if( empty( $value ) )
 			$value = isset( $_GET[ $name ] ) ? $_GET[ $name ]	: '';
 		
-		$value = $do_decode ? urldecode( $value ) : $value;
+		$value = $do_decode && is_string( $value ) ? urldecode( $value ) : $value;
 		
 		// Remember for further calls
 		static::getInstance()->remember_variable( $name, $value );
