@@ -144,21 +144,21 @@ function cleantalk_sfw_check()
             /* Check all post query */
             (
                 !empty($modSettings['cleantalk_ccf_checking'])
-                && $_SERVER['REQUEST_METHOD'] == 'POST'
-                && strpos($_SERVER['REQUEST_URI'], 'action=admin') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=register') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=profile') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=signup') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=login') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=post') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=pm') === false
-                && strpos($_SERVER['REQUEST_URI'], 'action=search') === false
+                && Server::get('REQUEST_METHOD') === 'POST'
+                && strpos(Server::get('REQUEST_URI'), 'action=admin') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=register') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=profile') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=signup') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=login') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=post') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=pm') === false
+                && strpos(Server::get('REQUEST_URI'), 'action=search') === false
             )
             /* Check search form */
             || (
                 !empty($modSettings['cleantalk_check_search_form'])
-                && $_SERVER['REQUEST_METHOD'] == 'POST'
-                && strpos($_SERVER['REQUEST_URI'], 'action=search') !== false
+                && Server::get('REQUEST_METHOD') === 'POST'
+                && strpos(Server::get('REQUEST_URI'), 'action=search') !== false
             )
         ){
 
@@ -1140,7 +1140,7 @@ function cleantalk_load()
     /* Cron for account status */
     if(isset($modSettings['cleantalk_api_key_is_ok']) && $modSettings['cleantalk_api_key_is_ok'] == '1' && isset($modSettings['cleantalk_last_account_check']) && $modSettings['cleantalk_last_account_check'] < time() - 86400){
 
-        $result = CleantalkAPI::method__notice_paid_till($modSettings['cleantalk_api_key'], preg_replace('/http[s]?:\/\//', '', $_SERVER['HTTP_HOST'], 1));
+        $result = CleantalkAPI::method__notice_paid_till($modSettings['cleantalk_api_key'], preg_replace('/http[s]?:\/\//', '', Server::get('HTTP_HOST'), 1));
 
         if(empty($result['error'])){
             $settings_array = array(
