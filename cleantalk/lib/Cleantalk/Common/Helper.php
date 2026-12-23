@@ -851,14 +851,17 @@ class Helper
 					CURLOPT_FORBID_REUSE => true,
 					CURLOPT_USERAGENT => self::AGENT . '; ' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : 'UNKNOWN_HOST' ),
 					CURLOPT_POST => true,
-					CURLOPT_SSL_VERIFYPEER => false,
-					CURLOPT_SSL_VERIFYHOST => 0,
+					CURLOPT_SSL_VERIFYPEER => true,
+					CURLOPT_SSL_VERIFYHOST => 2,
 					CURLOPT_HTTPHEADER => array('Expect:'), // Fix for large data and old servers http://php.net/manual/ru/function.curl-setopt.php#82418
 					CURLOPT_FOLLOWLOCATION => true,
 					CURLOPT_MAXREDIRS => 5,
 				),
 				$opts
 			);
+
+			if(!isset($opts[CURLOPT_CAINFO]) && SslVerification::getCaPath())
+				$opts[CURLOPT_CAINFO] = SslVerification::getCaPath();
 
 			// Use presets
 			$presets = is_array($presets) ? $presets : explode(' ', $presets);

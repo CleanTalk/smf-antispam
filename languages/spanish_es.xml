@@ -69,6 +69,7 @@ $txt['cleantalk_banner_trial_1'] = 'El período de prueba de Cleantalk finaliza. 
 $txt['cleantalk_banner_trial_2'] = 'Versión Premium';
 $txt['cleantalk_banner_bad_key_1'] = 'Introduce la Clave de Acceso %s en los ajustes para activar la protección anti-spam';
 $txt['cleantalk_banner_bad_key_2'] = 'Mod CleanTalk';
+$txt['cleantalk_banner_ssl_error'] = 'CleanTalk no puede conectarse a sus servidores porque no se pudo verificar el certificado SSL del servidor de CleanTalk. La protecci?n anti-spam no funciona hasta que se solucione. Lo m?s probable es que el paquete de certificados CA de su servidor falte o est? desactualizado: pida a su proveedor de hosting que lo actualice, o configure curl.cainfo y openssl.cafile en php.ini con un paquete CA actualizado (por ejemplo, https://curl.se/ca/cacert.pem). Error: %s';
 // CleanTalk messages end
 ]]></add>
 		</operation>

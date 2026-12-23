@@ -2,6 +2,8 @@
 
 namespace Cleantalk\Antispam;
 
+use Cleantalk\Common\SslVerification;
+
 /**
  * Cleantalk base class
  *
@@ -274,9 +276,6 @@ class Cleantalk {
         // Convert to array
         $data = (array)json_decode(json_encode($data), true);
         
-        $original_url = $url;
-        $original_data = $data;
-        
         //Cleaning from 'null' values
         $tmp_data = array();
         foreach($data as $key => $value){
@@ -301,6 +300,7 @@ class Cleantalk {
         
         $result = false;
         $curl_error = null;
+        $curl_errno = 0;
         if(function_exists('curl_init')){
             $ch = curl_init();
             curl_setopt($ch, CURLOPT_URL, $url);
@@ -314,21 +314,12 @@ class Cleantalk {
             // see http://stackoverflow.com/a/23322368
             curl_setopt($ch, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_0);
 
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // Disabling CA cert verivication and
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);     // Disabling common name verification
-
-            if ($this->ssl_on && $this->ssl_path != '') {
-                curl_setopt($ch, CURLOPT_CAINFO, $this->ssl_path);
-            }
+            SslVerification::applyCurlOptions($ch, $this->ssl_path);
 
             $result = curl_exec($ch);
             if (!$result) {
                 $curl_error = curl_error($ch);
-                // Use SSL next time, if error occurs.
-                if(!$this->ssl_on){
-                    $this->ssl_on = true;
-                    return $this->sendRequest($original_data, $original_url, $server_timeout);
-                }
+                $curl_errno = curl_errno($ch);
             }
 
             curl_close($ch);
@@ -337,19 +328,29 @@ class Cleantalk {
         if (!$result) {
             $allow_url_fopen = ini_get('allow_url_fopen');
             if (function_exists('file_get_contents') && isset($allow_url_fopen) && $allow_url_fopen == '1') {
-                $opts = array('http' =>
-                  array(
-                    'method'  => 'POST',
-                    'header'  => "Content-Type: text/html\r\n",
-                    'content' => $data,
-                    'timeout' => $server_timeout
-                  )
+                $opts = array(
+                    'http' => array(
+                        'method'  => 'POST',
+                        'header'  => "Content-Type: text/html\r\n",
+                        'content' => $data,
+                        'timeout' => $server_timeout
+                    ),
+                    'ssl' => array(
+                        'verify_peer'      => true,
+                        'verify_peer_name' => true,
+                    ),
                 );
+                $ca_path = SslVerification::getCaPath($this->ssl_path);
+                if ($ca_path) {
+                    $opts['ssl']['cafile'] = $ca_path;
+                }
 
                 $context  = stream_context_create($opts);
                 $result = @file_get_contents($url, false, $context);
             }
         }
+
+        SslVerification::report($result && cleantalk_is_JSON($result), $curl_errno, $curl_error);
         
         if (!$result || !cleantalk_is_JSON($result)) {
             $response = null;
@@ -441,7 +442,7 @@ class Cleantalk {
                 $url_suffix = $matches[3];
             
             if ($url_prefix === '')
-                $url_prefix = 'http://';
+                $url_prefix = 'https://';
 
             if (empty($pool)) {
                 return false;
