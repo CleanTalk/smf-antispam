@@ -805,30 +805,22 @@ class API
 			curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 			curl_setopt($ch, CURLOPT_HTTPHEADER, array('Expect:'));
 			
-			$ssl_path = $ssl_path
-				? $ssl_path
-				: (defined('CLEANTALK_CASERT_PATH') ? CLEANTALK_CASERT_PATH : '');
-			
-			// Switch on/off SSL
-			if($ssl && $ssl_path){
-				curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-				curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-				curl_setopt($ch, CURLOPT_CAINFO, $ssl_path);
-			}else{
-				curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-				curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-			}
+			// $ssl is kept for backward compatibility, verification is always on
+			SslVerification::applyCurlOptions($ch, $ssl_path);
 			
 			// Make a request
 			$result = curl_exec($ch);
 			$errors = curl_error($ch);
+			$errno  = curl_errno($ch);
 			curl_close($ch);
 			
 		}else{
 			$errors = 'CURL_NOT_INSTALLED';
+			$errno  = 0;
 		}
 		
 		// Trying to use file_get_contents() to make a API call
+		$curl_error = $errors;
 		if(!empty($errors)){
 			if(ini_get('allow_url_fopen')){
 				$opts = array(
@@ -837,7 +829,14 @@ class API
 						'timeout' => $timeout,
 						'content' => $data_string,
 					),
+					'ssl' => array(
+						'verify_peer'      => true,
+						'verify_peer_name' => true,
+					),
 				);
+				$ca_path = SslVerification::getCaPath($ssl_path);
+				if($ca_path)
+					$opts['ssl']['cafile'] = $ca_path;
 				$context = stream_context_create($opts);
 				$result = @file_get_contents($url, 0, $context);
 				
@@ -849,6 +848,8 @@ class API
 				$errors .= '_AND_ALLOW_URL_FOPEN_IS_DISABLED';
 			}
 		}
+
+		SslVerification::report(!empty($result) && empty($errors), $errno, $curl_error);
 
 		return empty($result) || !empty($errors)
 			? array('error' => $errors)

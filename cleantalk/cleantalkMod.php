@@ -27,6 +27,7 @@ use Cleantalk\ApbctSMF\DB;
 use Cleantalk\Common\Variables\Post;
 use Cleantalk\Common\Variables\Server;
 use Cleantalk\Common\Firewall\Modules\SFW;
+use Cleantalk\Common\SslVerification;
 
 if (!defined('SMF')) {
     die('Hacking attempt...');
@@ -34,7 +35,7 @@ if (!defined('SMF')) {
 
 // Common CleanTalk options
 define('CT_AGENT_VERSION', 'smf-237');
-define('CT_SERVER_URL', 'http://moderate.cleantalk.org');
+define('CT_SERVER_URL', 'https://moderate.cleantalk.org');
 define('CT_DEBUG', false);
 define('CT_REMOTE_CALL_SLEEP', 10);
 define('APBCT_TBL_FIREWALL_DATA', 'cleantalk_sfw');      // Table with firewall data.
@@ -45,6 +46,36 @@ define('APBCT_TBL_SESSIONS',      'cleantalk_sessions'); // Table with session d
 define('APBCT_SPAMSCAN_LOGS',     'cleantalk_spamscan_logs'); // Table with session data.
 define('APBCT_SELECT_LIMIT',      5000); // Select limit for logs.
 define('APBCT_WRITE_LIMIT',       5000); // Write limit for firewall data.
+
+SslVerification::$handler = 'cleantalk_ssl_error_handler';
+
+/**
+ * Stores the SSL certificate verification error of requests to the CleanTalk servers
+ * to show it in the admin panel. Clears it after a successful request.
+ *
+ * @param string|null $error Error message or null on success
+ */
+function cleantalk_ssl_error_handler($error)
+{
+    global $modSettings;
+
+    if (!function_exists('updateSettings')) {
+        return;
+    }
+
+    $stored = !empty($modSettings['cleantalk_ssl_error']) ? json_decode($modSettings['cleantalk_ssl_error'], true) : null;
+
+    if ($error === null) {
+        if ($stored) {
+            updateSettings(array('cleantalk_ssl_error' => ''), false);
+        }
+        return;
+    }
+
+    if (!isset($stored['error']) || $stored['error'] !== $error) {
+        updateSettings(array('cleantalk_ssl_error' => json_encode(array('error' => $error, 'time' => time()))), false);
+    }
+}
 
 function apbct_sfw_update($access_key = '') {
     if( empty( $access_key ) ){
@@ -1162,11 +1193,13 @@ function cleantalk_load()
         }
     }
 
-    // Add "tell others" templates
+    // Add "tell others" templates and admin banners
     if (isset($context['template_layers'])
         && $context['template_layers'] === array('html', 'body')
-        && array_key_exists('cleantalk_tell_others', $modSettings)
-        && $modSettings['cleantalk_tell_others']
+        && (
+            !empty($modSettings['cleantalk_tell_others'])
+            || (!empty($user_info['is_admin']) && !empty($modSettings['cleantalk_ssl_error']))
+        )
     ){
         $context['template_layers'][] = 'cleantalk';
     }
@@ -1208,6 +1241,14 @@ function template_cleantalk_above()
         $source_dir = $boardurl . '/Sources/cleantalk/';
 
         echo "<div class='notice_wrapper'>";
+
+            // SSL certificate verification error banner
+            $ssl_error = !empty($modSettings['cleantalk_ssl_error']) ? json_decode($modSettings['cleantalk_ssl_error'], true) : null;
+            if(!empty($ssl_error['error']) && isset($txt['cleantalk_banner_ssl_error'])){
+                echo "<div class='errorbox' style='margin-bottom: 1.2em;'>"
+                    .sprintf($txt['cleantalk_banner_ssl_error'], htmlspecialchars($ssl_error['error']))
+                ."</div>";
+            }
 
             // Renew banner
             if(!empty($modSettings['cleantalk_show_notice']) && !empty($modSettings['cleantalk_renew'])){

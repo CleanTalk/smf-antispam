@@ -73,6 +73,7 @@ $txt['cleantalk_banner_trial_1'] = 'Пробная подписка анти-с�
 $txt['cleantalk_banner_trial_2'] = 'премиум версии';
 $txt['cleantalk_banner_bad_key_1'] = 'Пожалуйста, введите ключ доступа в настройках %s чтобы включить анти-спам защиту!';
 $txt['cleantalk_banner_bad_key_2'] = 'мода CleanTalk';
+$txt['cleantalk_banner_ssl_error'] = 'CleanTalk не может подключиться к своим серверам: не удалось проверить SSL-сертификат сервера CleanTalk. Пока проблема не устранена, защита от спама не работает. Скорее всего, на вашем сервере отсутствует или устарел набор корневых сертификатов (CA): попросите хостинг-провайдера обновить его или укажите актуальный файл сертификатов (например, https://curl.se/ca/cacert.pem) в параметрах curl.cainfo и openssl.cafile в php.ini. Ошибка: %s';
 // CleanTalk messages end
 ]]></add>
 		</operation>
